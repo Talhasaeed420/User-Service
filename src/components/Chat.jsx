@@ -1,6 +1,7 @@
 // src/components/Chat.jsx
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import Call from "./call"; // import Call component
 
 export default function Chat({
   userId,
@@ -15,7 +16,9 @@ export default function Chat({
   const [loading, setLoading] = useState(false);
   const [chatHistory, setChatHistory] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showCall, setShowCall] = useState(false);
 
+  // Load chat history on mount
   useEffect(() => {
     if (userId) {
       const savedHistory = localStorage.getItem(`chatHistory_${userId}`);
@@ -35,6 +38,7 @@ export default function Chat({
     }
   }, [userId, setChat, setCurrentChatId]);
 
+  // Save history when it changes
   useEffect(() => {
     if (userId && chatHistory.length > 0) {
       localStorage.setItem(
@@ -44,27 +48,26 @@ export default function Chat({
     }
   }, [chatHistory, userId]);
 
-  // Handle new chat creation in history
+  // Keep chatHistory synced with current chat
   useEffect(() => {
     if (currentChatId && chat.length > 0) {
-      const existingChat = chatHistory.find((c) => c.id === currentChatId);
-
-      if (!existingChat) {
-        // Add new chat to history
-        const newChatSession = {
-          id: currentChatId,
-          title: chat[0]?.content
-            ? chat[0].content.slice(0, 30) +
-              (chat[0].content.length > 30 ? "..." : "")
-            : "New Chat",
-          messages: [...chat],
-          timestamp: new Date().toLocaleString(),
-        };
-        setChatHistory((prev) => [...prev, newChatSession]);
-      } else {
-        // Update existing chat
-        setChatHistory((prev) =>
-          prev.map((c) =>
+      setChatHistory((prev) => {
+        const existingChat = prev.find((c) => c.id === currentChatId);
+        if (!existingChat) {
+          return [
+            ...prev,
+            {
+              id: currentChatId,
+              title: chat[0]?.content
+                ? chat[0].content.slice(0, 30) +
+                  (chat[0].content.length > 30 ? "..." : "")
+                : "New Chat",
+              messages: [...chat],
+              timestamp: new Date().toISOString(),
+            },
+          ];
+        } else {
+          return prev.map((c) =>
             c.id === currentChatId
               ? {
                   ...c,
@@ -74,14 +77,14 @@ export default function Chat({
                         (chat[0].content.length > 30 ? "..." : "")
                       : c.title,
                   messages: [...chat],
-                  timestamp: new Date().toLocaleString(),
+                  timestamp: new Date().toISOString(),
                 }
               : c
-          )
-        );
-      }
+          );
+        }
+      });
     }
-  }, [chat, currentChatId, chatHistory]);
+  }, [chat, currentChatId]);
 
   const loadChat = (chatId) => {
     const chatToLoad = chatHistory.find((c) => c.id === chatId);
@@ -104,14 +107,13 @@ export default function Chat({
   const sendMessage = async () => {
     if (!userId || !message.trim()) return;
 
-    // If no current chat, create one
     if (!currentChatId) {
-      const newChatId = Date.now();
+      const newChatId = `${Date.now()}-${Math.random()}`;
       const newChatSession = {
         id: newChatId,
         title: "New Chat",
         messages: [],
-        timestamp: new Date().toLocaleString(),
+        timestamp: new Date().toISOString(),
       };
 
       setChatHistory((prev) => [...prev, newChatSession]);
@@ -119,11 +121,19 @@ export default function Chat({
       setChat([]);
     }
 
-    const userMsg = { role: "user", content: message };
+    const userMsg = {
+      id: `${Date.now()}-${Math.random()}`,
+      role: "user",
+      content: message,
+    };
     setChat((prev) => [...prev, userMsg]);
     setMessage("");
 
-    const typingMsg = { role: "assistant", content: "__typing__" };
+    const typingMsg = {
+      id: `${Date.now()}-${Math.random()}`,
+      role: "assistant",
+      content: "__typing__",
+    };
     setChat((prev) => [...prev, typingMsg]);
 
     setLoading(true);
@@ -141,6 +151,7 @@ export default function Chat({
       setChat((prev) => {
         const updated = [...prev];
         updated[updated.length - 1] = {
+          id: `${Date.now()}-${Math.random()}`,
           role: "assistant",
           content: data.reply,
         };
@@ -159,6 +170,10 @@ export default function Chat({
       sendMessage();
     }
   };
+
+  if (showCall) {
+    return <Call userId={userId} onClose={() => setShowCall(false)} />;
+  }
 
   return (
     <div
@@ -188,9 +203,9 @@ export default function Chat({
             <motion.div className="history-items">
               {[...chatHistory]
                 .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-                .map((c) => (
+                .map((c, index) => (
                   <motion.div
-                    key={c.id}
+                    key={c.id || `history-${index}`}
                     className={`history-item ${
                       currentChatId === c.id ? "active" : ""
                     }`}
@@ -221,9 +236,9 @@ export default function Chat({
           </button>
           <h2>Clinic Assistant</h2>
           <div className="chat-header-buttons">
-            <a href="tel:+19255926347" className="call-btn">
+            <button className="call-btn" onClick={() => setShowCall(true)}>
               📞 Call
-            </a>
+            </button>
             <button onClick={newChat}>+ New Chat</button>
           </div>
         </div>
@@ -241,9 +256,9 @@ export default function Chat({
             </motion.div>
           ) : (
             <AnimatePresence>
-              {chat.map((msg, idx) => (
+              {chat.map((msg, index) => (
                 <motion.div
-                  key={idx}
+                  key={msg.id || `msg-${index}`}
                   className={`chat-message ${
                     msg.role === "user" ? "user" : "assistant"
                   }`}

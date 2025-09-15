@@ -4,6 +4,7 @@ import Auth from "./components/Auth";
 import Chat from "./components/Chat";
 import Profile from "./components/Profile";
 import Dashboard from "./components/Dashboard";
+import Calls from "./components/Calls"; // Import the new Calls component
 import "./App.css";
 
 function App() {
@@ -163,6 +164,15 @@ function App() {
               >
                 💬 Chat
               </button>
+              <button
+                className={`nav-item ${activeSection === "calls" ? "active" : ""}`}
+                onClick={() => {
+                  setActiveSection("calls");
+                  setMobileSidebarOpen(false);
+                }}
+              >
+                📞 Calls
+              </button>
             </nav>
 
             <div className="sidebar-footer">
@@ -189,6 +199,7 @@ function App() {
               <h2>
                 {activeSection === "dashboard" && "Dashboard"}
                 {activeSection === "chat" && "Chat"}
+                {activeSection === "calls" && "Calls"}
                 {activeSection === "profile" && "Profile"}
               </h2>
             </div>
@@ -209,6 +220,12 @@ function App() {
                 currentChatId={currentChatId}
                 setCurrentChatId={setCurrentChatId}
                 newChat={newChat}
+              />
+            )}
+            {activeSection === "calls" && (
+              <Calls
+                userId={userId}
+                darkMode={darkMode}
               />
             )}
             {activeSection === "profile" && (
