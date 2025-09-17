@@ -1,7 +1,6 @@
-// src/components/Auth.jsx
 import React, { useState, useEffect } from "react";
 
-export default function Auth({ setUserId, setUserEmail, setUserName, darkMode }) {
+export default function Auth({ setUserId, setUserEmail, setUserName, setAvatar, darkMode }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,8 +25,7 @@ export default function Auth({ setUserId, setUserEmail, setUserName, darkMode })
 
     try {
       const endpoint = mode === "login" ? "/users/login" : "/users/register";
-      const body =
-        mode === "login" ? { email, password } : { name, email, password };
+      const body = mode === "login" ? { email, password } : { name, email, password };
 
       const res = await fetch(`${import.meta.env.VITE_AUTH_API}${endpoint}`, {
         method: "POST",
@@ -36,14 +34,20 @@ export default function Auth({ setUserId, setUserEmail, setUserName, darkMode })
       });
 
       const data = await res.json();
+
       if (data.user_id) {
+        // Use backend returned values if available
+        const userNameFromBackend = data.name || name || email.split("@")[0];
+        const userEmailFromBackend = data.email || email;
+
         localStorage.setItem("user_id", data.user_id);
-        localStorage.setItem("user_email", email);
-        localStorage.setItem("user_name", name || email.split("@")[0]);
+        localStorage.setItem("user_email", userEmailFromBackend);
+        localStorage.setItem("user_name", userNameFromBackend);
 
         setUserId(data.user_id);
-        setUserEmail(email);
-        setUserName(name || email.split("@")[0]);
+        setUserEmail(userEmailFromBackend);
+        setUserName(userNameFromBackend);
+        setAvatar(data.avatar || "");
       } else {
         alert(data.detail || data.message || "Something went wrong");
       }
@@ -51,6 +55,7 @@ export default function Auth({ setUserId, setUserEmail, setUserName, darkMode })
       console.error("Auth error:", err);
       alert("Request failed");
     }
+
     setLoading(false);
   };
 
