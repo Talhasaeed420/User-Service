@@ -1,10 +1,9 @@
-// src/App.jsx
 import React, { useState, useEffect } from "react";
 import Auth from "./components/Auth";
 import Chat from "./components/Chat";
 import Profile from "./components/Profile";
 import Dashboard from "./components/Dashboard";
-import Calls from "./components/Calls"; // Import the new Calls component
+import Calls from "./components/Calls"; 
 import "./App.css";
 
 function App() {
@@ -25,6 +24,8 @@ function App() {
 
     if (savedId) {
       setUserId(savedId);
+
+      // load profile
       const savedProfile = localStorage.getItem(`profile_${savedId}`);
       if (savedProfile) {
         const { name, email, avatar } = JSON.parse(savedProfile);
@@ -32,14 +33,18 @@ function App() {
         setUserEmail(email || "");
         setAvatar(avatar || "");
       }
+
+      // load chat history
       const savedHistory = localStorage.getItem(`chatHistory_${savedId}`);
       if (savedHistory) {
         const parsedHistory = JSON.parse(savedHistory);
         setChatHistory(parsedHistory || []);
+
         if (parsedHistory.length > 0 && !currentChatId) {
           const lastNonEmptyChat = parsedHistory
             .filter((c) => c.messages && c.messages.length > 0)
             .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0];
+
           if (lastNonEmptyChat) {
             setCurrentChatId(lastNonEmptyChat.id);
             setChat(lastNonEmptyChat.messages || []);
@@ -47,9 +52,11 @@ function App() {
         }
       }
     }
+
     setDarkMode(savedDarkMode);
   }, [currentChatId]);
 
+  // Save profile changes
   useEffect(() => {
     if (userId && (userName || userEmail || avatar)) {
       localStorage.setItem(
@@ -59,6 +66,7 @@ function App() {
     }
   }, [userName, userEmail, avatar, userId]);
 
+  // Save chat history
   useEffect(() => {
     if (userId && chatHistory.length > 0) {
       localStorage.setItem(`chatHistory_${userId}`, JSON.stringify(chatHistory));
@@ -225,6 +233,8 @@ function App() {
             {activeSection === "calls" && (
               <Calls
                 userId={userId}
+                userEmail={userEmail}
+                userName={userName}
                 darkMode={darkMode}
               />
             )}

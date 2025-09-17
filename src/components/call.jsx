@@ -2,75 +2,140 @@ import { useEffect, useRef, useState } from "react";
 import Vapi from "@vapi-ai/web";
 import { motion } from "framer-motion";
 
-// Initialize Vapi once outside the component
-const vapi = new Vapi("a150d792-c0c8-4dbc-b8ae-609d206ac067");
+// Initialize Vapi with public key from .env
+const vapi = new Vapi(import.meta.env.VITE_VAPI_PUBLIC_KEY);
 
-export default function Call({ userId, onClose }) {
+export default function Calls({ userId, userEmail, userName, darkMode }) {
   const [callActive, setCallActive] = useState(false);
   const [transcripts, setTranscripts] = useState([]);
+  const [callId, setCallId] = useState(null); // Store callId for use in handleCallEnd
   const transcriptBoxRef = useRef(null);
   const hasSavedRef = useRef(false); // To prevent duplicate saves
 
-  useEffect(() => {
-    // Call events
-    const handleCallStart = () => {
-      setCallActive(true);
-      setTranscripts([{ role: "system", content: "✅ Call started" }]);
-      hasSavedRef.current = false; // Reset save flag when call starts
-    };
-
-    const handleCallEnd = () => {
-      setCallActive(false);
-      
-      // Only save if we haven't already saved this call
-      if (!hasSavedRef.current && userId && transcripts.length > 0) {
-        const existing = JSON.parse(localStorage.getItem(`callHistory_${userId}`) || "[]");
-        const newCall = {
-          id: Date.now(),
-          title: `Call ${new Date().toLocaleString()}`,
-          messages: [...transcripts, { role: "system", content: "❌ Call ended" }],
-          timestamp: new Date().toISOString(),
-        };
-        localStorage.setItem(`callHistory_${userId}`, JSON.stringify([...existing, newCall]));
-        hasSavedRef.current = true;
-      }
-      
-      setTranscripts(prev => [...prev, { role: "system", content: "❌ Call ended" }]);
-    };
-
-    // Transcript messages
-    const handleMessage = (message) => {
-      if (message.type === "transcript") {
-        setTranscripts((prev) => [...prev, { role: message.role, content: message.transcript }]);
-      }
-    };
-
-    // Add event listeners
-    vapi.on("call-start", handleCallStart);
-    vapi.on("call-end", handleCallEnd);
-    vapi.on("message", handleMessage);
-
-    // Cleanup function
-    return () => {
-      vapi.off("call-start", handleCallStart);
-      vapi.off("call-end", handleCallEnd);
-      vapi.off("message", handleMessage);
-    };
-  }, [userId, transcripts]);
-
+  // Scroll transcripts automatically
   useEffect(() => {
     if (transcriptBoxRef.current) {
       transcriptBoxRef.current.scrollTop = transcriptBoxRef.current.scrollHeight;
     }
   }, [transcripts]);
 
-  const startCall = () => {
-    vapi.start("49223f01-a330-46e3-bdcc-0f066b9c8578");
+  // VAPI event handlers
+  useEffect(() => {
+    const handleCallStart = () => {
+      setCallActive(true);
+      setTranscripts([{ role: "system", content: "✅ Call started" }]);
+      hasSavedRef.current = false;
+
+      const email = userEmail || localStorage.getItem("user_email") || "Unknown Email";
+      const name = userName || localStorage.getItem("user_name") || email.split("@")[0] || "Unknown User";
+      console.log(`Call started with userEmail: ${email}, userName: ${name}`);
+    };
+
+    const handleCallEnd = () => {
+      setCallActive(false);
+
+      const email = userEmail || localStorage.getItem("user_email") || "Unknown Email";
+      const name = userName || localStorage.getItem("user_name") || email.split("@")[0] || "Unknown User";
+
+      if (!hasSavedRef.current && userId && transcripts.length > 0) {
+        const existing = JSON.parse(localStorage.getItem(`callHistory_${userId}`) || "[]");
+        const callStartData = callId ? JSON.parse(localStorage.getItem(`call_start_${callId}`) || "{}") : {};
+        const newCall = {
+          id: Date.now(),
+          title: `Call ${new Date().toLocaleString()}`,
+          user_id: userId,
+          email,
+          name,
+          call_id: callId, // Include call_id
+          call_start_data: callStartData, // Include fallback data
+          messages: [...transcripts, { role: "system", content: "❌ Call ended" }],
+          timestamp: new Date().toISOString(),
+        };
+
+        localStorage.setItem(`callHistory_${userId}`, JSON.stringify([...existing, newCall]));
+        hasSavedRef.current = true;
+
+        // Send to webhook
+        fetch(`${import.meta.env.VITE_AUTH_API}/webhook`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newCall),
+        }).then(response => {
+          if (!response.ok) {
+            console.error(`Failed to send end call webhook: ${response.status} ${response.statusText}`);
+          } else {
+            console.log(`End call webhook sent successfully for callId: ${callId}, email: ${email}`);
+          }
+        }).catch(err => console.error("Webhook error:", err));
+      }
+
+      setTranscripts(prev => [...prev, { role: "system", content: "❌ Call ended" }]);
+    };
+
+    const handleMessage = (message) => {
+      if (message.type === "transcript") {
+        setTranscripts(prev => [...prev, { role: message.role, content: message.transcript }]);
+      }
+    };
+
+    vapi.on("call-start", handleCallStart);
+    vapi.on("call-end", handleCallEnd);
+    vapi.on("message", handleMessage);
+
+    return () => {
+      vapi.off("call-start", handleCallStart);
+      vapi.off("call-end", handleCallEnd);
+      vapi.off("message", handleMessage);
+    };
+  }, [userId, userEmail, userName, transcripts, callId]);
+
+  // Start call with metadata so webhook always gets email and name
+  const startCall = async () => {
+    const email = userEmail || localStorage.getItem("user_email") || "Unknown Email";
+    const name = userName || localStorage.getItem("user_name") || email.split("@")[0] || "Unknown User";
+
+    try {
+      const call = await vapi.start(import.meta.env.VITE_ASSISTANT_ID, {
+        metadata: { user_email: email, user_name: name, user_id: userId },
+      });
+
+      if (!call || !call.id) {
+        console.error("Failed to get call ID from VAPI");
+        return;
+      }
+
+      setCallId(call.id); // Store callId for use in handleCallEnd
+      console.log(`Call started with callId: ${call.id}, userEmail: ${email}, userName: ${name}`);
+
+      // Save call start data to server
+      const response = await fetch(`${import.meta.env.VITE_AUTH_API}/webhook/call-start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          call_id: call.id,
+          email,
+          user_name: name,
+          user_id: userId,
+        }),
+      });
+
+      if (!response.ok) {
+        console.error(`Failed to save call start data: ${response.status} ${response.statusText}`);
+        // Fallback: Store in local storage
+        localStorage.setItem(`call_start_${call.id}`, JSON.stringify({ call_id: call.id, email, user_name: name, user_id: userId }));
+      } else {
+        console.log(`Call start data saved successfully for callId: ${call.id}, email: ${email}`);
+      }
+    } catch (err) {
+      console.error("Error starting call or saving call start:", err);
+      // Fallback: Store in local storage
+      if (callId) {
+        localStorage.setItem(`call_start_${callId}`, JSON.stringify({ call_id: callId, email, user_name: name, user_id: userId }));
+      }
+    }
   };
 
-  const endCall = () => {
-    vapi.stop();
-  };
+  const endCall = () => vapi.stop();
 
   return (
     <motion.div
@@ -81,11 +146,7 @@ export default function Call({ userId, onClose }) {
     >
       <div className="call-box">
         <h2>🎤 Voice Assistant</h2>
-        <div
-          id="transcripts"
-          ref={transcriptBoxRef}
-          className="transcript-box"
-        >
+        <div id="transcripts" ref={transcriptBoxRef} className="transcript-box">
           {transcripts.length === 0 ? (
             <em>Transcripts will appear here...</em>
           ) : (
@@ -110,9 +171,6 @@ export default function Call({ userId, onClose }) {
               ⏹ End Call
             </button>
           )}
-          <button className="close-btn" onClick={onClose}>
-            ✖ Close
-          </button>
         </div>
       </div>
 
@@ -162,14 +220,6 @@ export default function Call({ userId, onClose }) {
         }
         .end-btn {
           background: #e53935;
-          color: white;
-          padding: 10px 20px;
-          border: none;
-          border-radius: 8px;
-          cursor: pointer;
-        }
-        .close-btn {
-          background: #777;
           color: white;
           padding: 10px 20px;
           border: none;
