@@ -179,7 +179,7 @@ function App() {
                   setMobileSidebarOpen(false);
                 }}
               >
-                📞 Call History
+                📞 Place a call
               </button>
             </nav>
 

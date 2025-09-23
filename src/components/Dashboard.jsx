@@ -183,11 +183,6 @@ export default function Dashboard({ userEmail, darkMode, chatHistory, setActiveS
     <div className="dashboard-section">
       <div className="dashboard-header">
         <h2 className="dashboard-title">Dashboard</h2>
-        <div className="dashboard-header-buttons">
-          <button className="call-btn" onClick={() => setShowCall(true)}>
-            📞 Call
-          </button>
-        </div>
         <br />
       </div>
       <div className="analytics-grid">

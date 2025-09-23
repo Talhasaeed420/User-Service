@@ -235,12 +235,6 @@ export default function Chat({
             {sidebarOpen ? "✕" : "☰"}
           </button>
           <h2>Clinic Assistant</h2>
-          <div className="chat-header-buttons">
-            <button className="call-btn" onClick={() => setShowCall(true)}>
-              📞 Call
-            </button>
-            <button onClick={newChat}>+ New Chat</button>
-          </div>
         </div>
 
         <div className="chat-box">
