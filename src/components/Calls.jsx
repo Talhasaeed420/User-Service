@@ -1,12 +1,13 @@
-// src/components/Calls.jsx
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import Call from "./call"; // import Call component
 
 export default function Calls({ userId, darkMode }) {
   const [callHistory, setCallHistory] = useState([]);
   const [currentCallId, setCurrentCallId] = useState(null);
   const [currentTranscript, setCurrentTranscript] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showCall, setShowCall] = useState(false); // Add showCall state
 
   // Load call history on mount
   useEffect(() => {
@@ -54,6 +55,11 @@ export default function Calls({ userId, darkMode }) {
       setCurrentCallId(null);
     }
   };
+
+  // Render Call component if showCall is true
+  if (showCall) {
+    return <Call userId={userId} onClose={() => setShowCall(false)} />;
+  }
 
   return (
     <div
@@ -111,6 +117,11 @@ export default function Calls({ userId, darkMode }) {
             {sidebarOpen ? "✕" : "☰"}
           </button>
           <h2>Call Transcripts</h2>
+          <div className="chat-header-buttons">
+            <button className="call-btn" onClick={() => setShowCall(true)}>
+              📞 Call
+            </button>
+          </div>
         </div>
 
         <div className="chat-box">

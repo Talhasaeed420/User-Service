@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Doughnut } from "react-chartjs-2";
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
 import Appointments from "./Appointment"; 
+import Call from "./call"; // Ensure Call component is imported
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -9,7 +10,8 @@ export default function Dashboard({ userEmail, darkMode, chatHistory, setActiveS
   const [appointments, setAppointments] = useState([]);
   const [appointmentStats, setAppointmentStats] = useState({ total: 0, upcoming: 0, completed: 0 });
   const [sourceStats, setSourceStats] = useState({ byCall: 0, byChat: 0 });
-  const [totalCallSeconds, setTotalCallSeconds] = useState(0); // ✅ store seconds not minutes
+  const [totalCallSeconds, setTotalCallSeconds] = useState(0);
+  const [showCall, setShowCall] = useState(false); // Add showCall state
 
   // Chat Analytics
   const totalChats = chatHistory.length;
@@ -71,7 +73,7 @@ export default function Dashboard({ userEmail, darkMode, chatHistory, setActiveS
           const byCall = data.filter(appt => appt.source === "book_call").length;
           const byChat = data.filter(appt => appt.source === "book_chat").length;
 
-          // ✅ Calculate total SECONDS from call_duration_minutes (float minutes)
+          // Calculate total SECONDS from call_duration_minutes (float minutes)
           let totalSecs = 0;
           data.forEach(appt => {
             if (appt.source === "book_call") {
@@ -172,9 +174,22 @@ export default function Dashboard({ userEmail, darkMode, chatHistory, setActiveS
     },
   };
 
+  // Render Call component if showCall is true
+  if (showCall) {
+    return <Call userId={userEmail} onClose={() => setShowCall(false)} />;
+  }
+
   return (
     <div className="dashboard-section">
-      <h2 className="dashboard-title">Dashboard</h2>
+      <div className="dashboard-header">
+        <h2 className="dashboard-title">Dashboard</h2>
+        <div className="dashboard-header-buttons">
+          <button className="call-btn" onClick={() => setShowCall(true)}>
+            📞 Call
+          </button>
+        </div>
+        <br />
+      </div>
       <div className="analytics-grid">
         <section className="analytics-section">
           <h3>Chat Analytics</h3>

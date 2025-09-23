@@ -1,12 +1,29 @@
-# React + Vite
+Before starting the project set these things 
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+-------
+------
+npm i (if getting error then npm install --force)
+npm run dev 
 
-Currently, two official plugins are available:
+-------
+-------
+1)VITE_APPOINTMENT_GET_URL=http://127.0.0.1:8000/appointments-by-email
+                           (Your local host url on which your backend is running) /appointments-by-email
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+2)VITE_AUTH_API= Your ngrok url
 
-## Expanding the ESLint configuration
+3)VITE_CHAT_API= Same ngrok url
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+4)VITE_VAPI_PUBLIC_KEY= (Vapi public key)
+
+5)VITE_ASSISTANT_ID=The same assistant id of clinic bot 
+
+
+
+How it will work?
+ 
+1) Make an account and check your database got the user collection.
+2) Then login on your account you just made 
+3) Call button will directly call your ai agent 
+4) Chat with ai 
+  
