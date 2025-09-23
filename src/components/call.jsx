@@ -5,8 +5,9 @@ import { motion } from "framer-motion";
 // Initialize Vapi with public key from .env
 const vapi = new Vapi(import.meta.env.VITE_VAPI_PUBLIC_KEY);
 
-export default function Calls({ userId, userEmail, userName, darkMode }) {
+export default function Calls({ userId, userEmail, userName, darkMode, onClose }) {
   const [callActive, setCallActive] = useState(false);
+  const [loading, setLoading] = useState(false); // Add loading state
   const [transcripts, setTranscripts] = useState([]);
   const [callId, setCallId] = useState(null); // Store callId for use in handleCallEnd
   const transcriptBoxRef = useRef(null);
@@ -23,6 +24,7 @@ export default function Calls({ userId, userEmail, userName, darkMode }) {
   useEffect(() => {
     const handleCallStart = () => {
       setCallActive(true);
+      setLoading(false); // Reset loading when call starts
       setTranscripts([{ role: "system", content: "✅ Call started" }]);
       hasSavedRef.current = false;
 
@@ -33,6 +35,7 @@ export default function Calls({ userId, userEmail, userName, darkMode }) {
 
     const handleCallEnd = () => {
       setCallActive(false);
+      setLoading(false); // Ensure loading is reset
 
       const email = userEmail || localStorage.getItem("user_email") || "Unknown Email";
       const name = userName || localStorage.getItem("user_name") || email.split("@")[0] || "Unknown User";
@@ -91,6 +94,7 @@ export default function Calls({ userId, userEmail, userName, darkMode }) {
 
   // Start call with metadata so webhook always gets email and name
   const startCall = async () => {
+    setLoading(true); // Set loading to true when starting call
     const email = userEmail || localStorage.getItem("user_email") || "Unknown Email";
     const name = userName || localStorage.getItem("user_name") || email.split("@")[0] || "Unknown User";
 
@@ -101,6 +105,7 @@ export default function Calls({ userId, userEmail, userName, darkMode }) {
 
       if (!call || !call.id) {
         console.error("Failed to get call ID from VAPI");
+        setLoading(false);
         return;
       }
 
@@ -132,10 +137,22 @@ export default function Calls({ userId, userEmail, userName, darkMode }) {
       if (callId) {
         localStorage.setItem(`call_start_${callId}`, JSON.stringify({ call_id: callId, email, user_name: name, user_id: userId }));
       }
+      setLoading(false);
     }
   };
 
-  const endCall = () => vapi.stop();
+  const endCall = () => {
+    vapi.stop();
+    setLoading(false); // Reset loading when ending call
+  };
+
+  // Handle close button click
+  const handleClose = () => {
+    if (callActive) {
+      endCall(); // End the call if active before closing
+    }
+    onClose(); // Trigger the onClose prop to hide the call popup
+  };
 
   return (
     <motion.div
@@ -145,7 +162,12 @@ export default function Calls({ userId, userEmail, userName, darkMode }) {
       exit={{ opacity: 0 }}
     >
       <div className="call-box">
-        <h2>🎤 Voice Assistant</h2>
+        <div className="call-header">
+          <h2>🎤 Voice Assistant</h2>
+          <button className="close-btn" onClick={handleClose} disabled={loading}>
+            ✕
+          </button>
+        </div>
         <div id="transcripts" ref={transcriptBoxRef} className="transcript-box">
           {transcripts.length === 0 ? (
             <em>Transcripts will appear here...</em>
@@ -163,11 +185,11 @@ export default function Calls({ userId, userEmail, userName, darkMode }) {
 
         <div className="call-buttons">
           {!callActive ? (
-            <button className="start-btn" onClick={startCall}>
-              ▶️ Start Call
+            <button className="start-btn" onClick={startCall} disabled={loading}>
+              {loading ? "⏳ Starting..." : "▶️ Start Call"}
             </button>
           ) : (
-            <button className="end-btn" onClick={endCall}>
+            <button className="end-btn" onClick={endCall} disabled={loading}>
               ⏹ End Call
             </button>
           )}
@@ -192,6 +214,30 @@ export default function Calls({ userId, userEmail, userName, darkMode }) {
           max-width: 90%;
           box-shadow: 0 8px 30px rgba(0,0,0,0.2);
           text-align: center;
+          position: relative;
+        }
+        .call-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 10px;
+        }
+        .close-btn {
+          background: #e53935;
+          color: white;
+          border: none;
+          border-radius: 50%;
+          width: 30px;
+          height: 30px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          font-size: 16px;
+        }
+        .close-btn:disabled {
+          background: #cccccc;
+          cursor: not-allowed;
         }
         .transcript-box {
           margin: 20px 0;
@@ -218,6 +264,10 @@ export default function Calls({ userId, userEmail, userName, darkMode }) {
           border-radius: 8px;
           cursor: pointer;
         }
+        .start-btn:disabled {
+          background: #cccccc;
+          cursor: not-allowed;
+        }
         .end-btn {
           background: #e53935;
           color: white;
@@ -225,6 +275,10 @@ export default function Calls({ userId, userEmail, userName, darkMode }) {
           border: none;
           border-radius: 8px;
           cursor: pointer;
+        }
+        .end-btn:disabled {
+          background: #cccccc;
+          cursor: not-allowed;
         }
       `}</style>
     </motion.div>
