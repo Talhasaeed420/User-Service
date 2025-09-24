@@ -98,8 +98,13 @@ export default function Appointments({ userEmail, darkMode, setActiveSection }) 
     setLoading(true);
     setError("");
     try {
-      const url = `${import.meta.env.VITE_APPOINTMENT_GET_URL}?email=${encodeURIComponent(userEmail)}`;
-      const res = await fetch(url);
+      const url = `${import.meta.env.VITE_AUTH_API}/appointments-by-email?email=${encodeURIComponent(userEmail)}`;
+      const res = await fetch(url, {
+  headers: {
+    "ngrok-skip-browser-warning": "true",
+  },
+});
+
       const text = await res.text();
       console.log("📄 Raw response:", text);
 
@@ -167,7 +172,7 @@ export default function Appointments({ userEmail, darkMode, setActiveSection }) 
               </div>
               <div className="appointment-details">
                 <div className="appointment-names font-semibold">
-                  {appt.patient_name} with {appt.doctor_name}
+            Id: {appt._id?.$oid || appt._id || "No ID"} <br /> {appt.patient_name} with {appt.doctor_name}
                 </div>
                 <div className="appointment-time text-gray-600">
                   {new Date(appt.appointment_time).toLocaleString()}
