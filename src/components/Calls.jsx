@@ -7,39 +7,50 @@ export default function Calls({ userId, darkMode }) {
   const [currentCallId, setCurrentCallId] = useState(null);
   const [currentTranscript, setCurrentTranscript] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [showCall, setShowCall] = useState(false); // Add showCall state
+  const [showCall, setShowCall] = useState(false);
 
-  // Load call history on mount
+  // Auto-fetch call history every 3 seconds
   useEffect(() => {
-    if (userId) {
-      const savedHistory = localStorage.getItem(`callHistory_${userId}`);
-      if (savedHistory) {
-        const parsedHistory = JSON.parse(savedHistory);
-        setCallHistory(parsedHistory || []);
-        if (parsedHistory.length > 0 && !currentCallId) {
-          const lastCall = parsedHistory
-            .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0];
-          if (lastCall) {
-            setCurrentCallId(lastCall.id);
-            setCurrentTranscript(lastCall.messages || []);
-          }
+    if (!userId) return;
+
+    const fetchCallHistory = async () => {
+      try {
+        const res = await fetch(`${import.meta.env.VITE_AUTH_API}/call-history/${userId}`,
+        {
+          method: 'GET',
+          headers: {
+            'ngrok-skip-browser-warning': 'true', // Bypass ngrok warning page
+            'Content-Type': 'application/json',
+          }}
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+
+        // Sort by timestamp descending
+        const sortedHistory = data.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        setCallHistory(sortedHistory);
+
+        // Set current call if none selected
+        if (!currentCallId && sortedHistory.length > 0) {
+          const lastCall = sortedHistory[0];
+          setCurrentCallId(lastCall.call_id);
+          setCurrentTranscript(lastCall.messages || []);
         }
+      } catch (err) {
+        console.error("Error fetching call history:", err);
       }
-    }
+    };
+
+    // Initial fetch
+    fetchCallHistory();
+
+    // Poll every 3 seconds
+    const interval = setInterval(fetchCallHistory, 3000);
+    return () => clearInterval(interval);
   }, [userId, currentCallId]);
 
-  // Save history when it changes
-  useEffect(() => {
-    if (userId && callHistory.length > 0) {
-      localStorage.setItem(
-        `callHistory_${userId}`,
-        JSON.stringify(callHistory)
-      );
-    }
-  }, [callHistory, userId]);
-
   const loadCall = (callId) => {
-    const callToLoad = callHistory.find((c) => c.id === callId);
+    const callToLoad = callHistory.find((c) => c.call_id === callId);
     if (callToLoad) {
       setCurrentTranscript(callToLoad.messages || []);
       setCurrentCallId(callId);
@@ -49,7 +60,7 @@ export default function Calls({ userId, darkMode }) {
 
   const deleteCall = (callId, e) => {
     e.stopPropagation();
-    setCallHistory((prev) => prev.filter((c) => c.id !== callId));
+    setCallHistory((prev) => prev.filter((c) => c.call_id !== callId));
     if (currentCallId === callId) {
       setCurrentTranscript([]);
       setCurrentCallId(null);
@@ -83,29 +94,27 @@ export default function Calls({ userId, darkMode }) {
             <div className="empty-history">No call history yet</div>
           ) : (
             <motion.div className="history-items">
-              {[...callHistory]
-                .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-                .map((c, index) => (
-                  <motion.div
-                    key={c.id || `history-${index}`}
-                    className={`history-item ${
-                      currentCallId === c.id ? "active" : ""
-                    }`}
-                    onClick={() => loadCall(c.id)}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3 }}
+              {callHistory.map((c, index) => (
+                <motion.div
+                  key={c.call_id || `history-${index}`}
+                  className={`history-item ${
+                    currentCallId === c.call_id ? "active" : ""
+                  }`}
+                  onClick={() => loadCall(c.call_id)}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <div className="history-title">{c.title}</div>
+                  <div className="history-time">{new Date(c.timestamp).toLocaleString()}</div>
+                  <button
+                    className="delete-chat"
+                    onClick={(e) => deleteCall(c.call_id, e)}
                   >
-                    <div className="history-title">{c.title}</div>
-                    <div className="history-time">{c.timestamp}</div>
-                    <button
-                      className="delete-chat"
-                      onClick={(e) => deleteCall(c.id, e)}
-                    >
-                      🗑️
-                    </button>
-                  </motion.div>
-                ))}
+                    🗑️
+                  </button>
+                </motion.div>
+              ))}
             </motion.div>
           )}
         </div>
