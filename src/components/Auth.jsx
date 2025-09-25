@@ -36,17 +36,14 @@ export default function Auth({ setUserId, setUserEmail, setUserName, setAvatar, 
       const data = await res.json();
 
       if (data.user_id) {
-        // Use backend returned values if available
-        const userNameFromBackend = data.name || name || email.split("@")[0];
-        const userEmailFromBackend = data.email || email;
-
         localStorage.setItem("user_id", data.user_id);
-        localStorage.setItem("user_email", userEmailFromBackend);
-        localStorage.setItem("user_name", userNameFromBackend);
+        localStorage.setItem("user_email", data.email);
+        localStorage.setItem("user_name", data.name);
+        localStorage.setItem("token", data.token);
 
         setUserId(data.user_id);
-        setUserEmail(userEmailFromBackend);
-        setUserName(userNameFromBackend);
+        setUserEmail(data.email);
+        setUserName(data.name);
         setAvatar(data.avatar || "");
       } else {
         alert(data.detail || data.message || "Something went wrong");
