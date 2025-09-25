@@ -173,6 +173,9 @@ export default function Appointments({ userEmail, darkMode, setActiveSection }) 
               <div className="appointment-details">
                 <div className="appointment-names font-semibold">
             Id: {appt._id?.$oid || appt._id || "No ID"} <br /> {appt.patient_name} with {appt.doctor_name}
+            <br />
+             Status: {appt.status}
+
                 </div>
                 <div className="appointment-time text-gray-600">
                   {new Date(appt.appointment_time).toLocaleString()}
