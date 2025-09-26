@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { v4 as uuidv4 } from "uuid"; // 🔹 for unique historyId
+import { v4 as uuidv4 } from "uuid";
 import Call from "./call";
 
 export default function Chat({
@@ -16,7 +16,7 @@ export default function Chat({
   const [chatHistory, setChatHistory] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showCall, setShowCall] = useState(false);
-  const [currentHistoryId, setCurrentHistoryId] = useState(null); // 🔹 now consistent
+  const [currentHistoryId, setCurrentHistoryId] = useState(null);
 
   useEffect(() => {
     if (userId) {
@@ -32,11 +32,11 @@ export default function Chat({
             headers: {
               "Content-Type": "application/json",
               "Authorization": `Bearer ${token}`,
-              "ngrok-skip-browser-warning": "true", // 🔹 Bypass ngrok warning
+              "ngrok-skip-browser-warning": "true",
             },
           });
           if (!response.ok) {
-            const text = await response.text(); // 🔹 Log raw response for debugging
+            const text = await response.text();
             console.log("Fetch history response status:", response.status, "Response body:", text);
             throw new Error("Failed to fetch chat history");
           }
@@ -51,6 +51,7 @@ export default function Chat({
             if (last) {
               setCurrentHistoryId(last.history_id);
               setChat(last.messages || []);
+              setCurrentChatId(last.chat_id || null); // Set VAPI chat ID
             }
           }
         } catch (err) {
@@ -66,6 +67,7 @@ export default function Chat({
     if (chatToLoad) {
       setChat(chatToLoad.messages || []);
       setCurrentHistoryId(historyId);
+      setCurrentChatId(chatToLoad.chat_id || null); // Load VAPI chat ID
     }
     setSidebarOpen(false);
   };
@@ -83,12 +85,12 @@ export default function Chat({
           headers: {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${token}`,
-            "ngrok-skip-browser-warning": "true", // 🔹 Bypass ngrok warning
+            "ngrok-skip-browser-warning": "true",
           },
         }
       );
       if (!response.ok) {
-        const text = await response.text(); // 🔹 Log raw response for debugging
+        const text = await response.text();
         console.log("Delete chat response status:", response.status, "Response body:", text);
         throw new Error("Failed to delete chat");
       }
@@ -98,6 +100,7 @@ export default function Chat({
       if (currentHistoryId === historyId) {
         setChat([]);
         setCurrentHistoryId(null);
+        setCurrentChatId(null);
       }
     } catch (err) {
       console.error("Error deleting chat:", err);
@@ -107,7 +110,6 @@ export default function Chat({
   const sendMessage = async () => {
     if (!userId || !message.trim()) return;
 
-    // If starting a new chat, create new historyId
     let historyId = currentHistoryId;
     if (!historyId) {
       historyId = uuidv4();
@@ -136,24 +138,28 @@ export default function Chat({
 
       const apiUrl = `${import.meta.env.VITE_AUTH_API}/chat?user_id=${userId}`;
       const payload = {
-        message: userMsg.content,
+        message: userMsg.content, // Changed to match error expectation
         email: localStorage.getItem("user_email"),
-        chatId: currentChatId, // 🔹 VAPI conversation
-        historyId, // 🔹 User conversation
+        userName: localStorage.getItem("user_name") || null,
+        assistantId: "0b7a0fdb-2b48-46bf-b743-04104c2233a7", // From error payload
+        chatId: currentChatId ? String(currentChatId) : null,
+        historyId,
       };
+
+      console.log("Sending payload:", payload); // Debug
 
       const res = await fetch(apiUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`,
-          "ngrok-skip-browser-warning": "true", // 🔹 Bypass ngrok warning
+          "ngrok-skip-browser-warning": "true",
         },
         body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
-        const text = await res.text(); // 🔹 Log raw response for debugging
+        const text = await res.text();
         console.log("Send message response status:", res.status, "Response body:", text);
         throw new Error("Failed to send message");
       }
@@ -169,22 +175,18 @@ export default function Chat({
         return updated;
       });
 
-      // Update history
       setChatHistory((prev) => {
         const existing = prev.find((c) => c.history_id === historyId);
-        const email =
-          localStorage.getItem("user_email") || "unknown@example.com";
-        const name =
-          localStorage.getItem("user_name") || email.split("@")[0];
+        const email = localStorage.getItem("user_email") || "unknown@example.com";
+        const name = localStorage.getItem("user_name") || email.split("@")[0];
 
         if (!existing) {
           return [
             ...prev,
             {
               history_id: historyId,
-              title:
-                userMsg.content.slice(0, 30) +
-                (userMsg.content.length > 30 ? "..." : ""),
+              chat_id: data.chatId, // Store VAPI chat ID
+              title: userMsg.content.slice(0, 30) + (userMsg.content.length > 30 ? "..." : ""),
               user_id: userId,
               email,
               name,
@@ -205,10 +207,10 @@ export default function Chat({
           c.history_id === historyId
             ? {
                 ...c,
+                chat_id: data.chatId, // Update VAPI chat ID
                 title:
                   c.title === "New Chat"
-                    ? userMsg.content.slice(0, 30) +
-                      (userMsg.content.length > 30 ? "..." : "")
+                    ? userMsg.content.slice(0, 30) + (userMsg.content.length > 30 ? "..." : "")
                     : c.title,
                 messages: [
                   ...c.messages,
@@ -225,7 +227,7 @@ export default function Chat({
         );
       });
 
-      setCurrentChatId(data.chatId); // still track VAPI chatId
+      setCurrentChatId(data.chatId);
     } catch (err) {
       console.error("Error sending message:", err.message);
       setChat((prev) => prev.slice(0, -1));
@@ -237,20 +239,19 @@ export default function Chat({
     if (e.key === "Enter" && !loading) sendMessage();
   };
 
-  // 🔹 New chat button handler
   const handleNewChat = () => {
-    const newHistoryId = uuidv4(); // unique new history
-    setCurrentChatId(null); // reset VAPI chat
+    const newHistoryId = uuidv4();
+    setCurrentChatId(null);
     setCurrentHistoryId(newHistoryId);
     setChat([]);
 
-    // optimistic entry so it shows in sidebar immediately
     const email = localStorage.getItem("user_email") || "unknown@example.com";
     const name = localStorage.getItem("user_name") || email.split("@")[0];
 
     setChatHistory((prev) => [
       {
         history_id: newHistoryId,
+        chat_id: null,
         title: "New Chat",
         user_id: userId,
         email,
@@ -275,9 +276,7 @@ export default function Chat({
 
   return (
     <div
-      className={`chat-container ${
-        darkMode ? "dark-mode" : "light-mode"
-      } ${sidebarOpen ? "sidebar-open" : ""}`}
+      className={`chat-container ${darkMode ? "dark-mode" : "light-mode"} ${sidebarOpen ? "sidebar-open" : ""}`}
     >
       <motion.div
         className="chat-sidebar"
@@ -302,9 +301,7 @@ export default function Chat({
                 .map((c, index) => (
                   <motion.div
                     key={c.history_id || `history-${index}`}
-                    className={`history-item ${
-                      currentHistoryId === c.history_id ? "active" : ""
-                    }`}
+                    className={`history-item ${currentHistoryId === c.history_id ? "active" : ""}`}
                     onClick={() => loadChat(c.history_id)}
                   >
                     <div className="history-title">{c.title}</div>
